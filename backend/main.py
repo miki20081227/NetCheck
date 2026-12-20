@@ -10,6 +10,7 @@ import ssl
 import re
 from collections import defaultdict
 import httpx
+import requests
 from datetime import datetime
 
 app = FastAPI(title="NetCheck API")
@@ -206,16 +207,25 @@ def _reverse_ip(ip: str):
     return ".".join(reversed(parts))
 
 def _check_dnsbl(ip: str):
+    """Проверка IP в DNSBL через DNS-over-HTTPS (обход блокировки UDP/53)."""
     reversed_ip = _reverse_ip(ip)
     results = []
+    
+    # Используем DNS-over-HTTPS через Google (порт 443, не блокируется)
+    doh_url = "https://dns.google/resolve"
+    
     for zone, name in DNSBL_LIST:
         query = f"{reversed_ip}.{zone}"
         try:
-            infos = socket.getaddrinfo(query, None, socket.AF_INET)
-            listed = len(infos) > 0
+            import requests as req
+            resp = req.get(doh_url, params={"name": query, "type": "A"}, timeout=5)
+            data = resp.json()
+            # Если есть Answer — IP в блеклисте
+            listed = bool(data.get("Answer"))
         except Exception:
             listed = False
         results.append({"zone": zone, "name": name, "listed": listed})
+    
     return results
 
 # ===== CMS-детектор =====

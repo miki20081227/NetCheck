@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NetCheck — проверка сети и безопасности</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌐</text></svg>" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,'Segoe UI',sans-serif}
+  body{background:#0f172a;color:#e2e8f0;min-height:100vh;padding:20px}
+  .wrap{max-width:950px;margin:0 auto}
+  .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;gap:16px;flex-wrap:wrap}
+  .header-left{flex:1;min-width:200px}
+  h1{font-size:2.2rem;font-weight:800;text-align:center;margin-bottom:6px;
+     background:linear-gradient(135deg,#3b82f6,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{text-align:center;color:#94a3b8;margin-bottom:24px}
+  .tabs{display:flex;gap:4px;margin-bottom:20px;border-bottom:2px solid #334155;overflow-x:auto}
+  .tab{padding:12px 18px;background:transparent;border:none;color:#94a3b8;font-size:.95rem;font-weight:600;cursor:pointer;
+       border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .2s;white-space:nowrap}
+  .tab:hover{color:#e2e8f0}
+  .tab.active{color:#3b82f6;border-bottom-color:#3b82f6}
+  .tab-content{display:none}
+  .tab-content.active{display:block}
+  .search{display:flex;gap:10px;background:#1e293b;border:1px solid #334155;border-radius:14px;padding:10px;margin-bottom:18px}
+  .search input{flex:1;background:transparent;border:none;color:#f1f5f9;font-size:1.1rem;padding:8px 12px;outline:none;min-width:0}
+  .search button{padding:10px 22px;border:none;border-radius:10px;font-weight:700;cursor:pointer;
+     background:linear-gradient(135deg,#10b981,#3b82f6);color:#fff;white-space:nowrap}
+  .result{background:#14532d;border:1px solid #16a34a;border-radius:12px;padding:16px;margin-bottom:14px;display:none;flex-wrap:wrap;gap:10px}
+  .result.show{display:flex}
+  .chip{background:#166534;border:1px solid #22c55e;border-radius:8px;padding:8px 14px;font-size:.95rem;word-break:break-all}
+  .chip b{color:#86efac}
+  .chip[data-copy]{cursor:pointer}
+  .chip[data-copy]:hover{border-color:#86efac}
+  .more{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px;margin-bottom:20px;display:none}
+  .more.show{display:block}
+  .more h4{font-size:.95rem;color:#94a3b8;margin-bottom:10px}
+  .more .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .tag{background:#334155;border-radius:6px;padding:5px 10px;font-size:.85rem;color:#cbd5e1}
+  .tag.warn{background:rgba(245,158,11,.2);color:#f59e0b}
+  .tag.ok{background:rgba(16,185,129,.2);color:#10b981}
+  .tag.bad{background:rgba(239,68,68,.2);color:#ef4444}
+  .more-btn{margin-top:4px;padding:8px 16px;border:none;border-radius:10px;font-weight:600;cursor:pointer;
+     background:linear-gradient(135deg,#8b5cf6,#3b82f6);color:#fff;font-size:.9rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:20px}
+  .card h3{font-size:1rem;color:#94a3b8;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .val{font-size:1.4rem;font-weight:800;color:#3b82f6;word-break:break-all;min-height:28px}
+  .det{font-size:.85rem;color:#94a3b8;margin-top:6px;line-height:1.5}
+  .btn{margin-top:12px;padding:10px 18px;border:none;border-radius:10px;font-weight:600;cursor:pointer;
+     background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.8rem;font-weight:700;margin-top:6px}
+  .wifi{background:rgba(16,185,129,.2);color:#10b981}
+  .mob{background:rgba(245,158,11,.2);color:#f59e0b}
+  .unk{background:rgba(148,163,184,.2);color:#94a3b8}
+  .host{background:rgba(139,92,246,.2);color:#a78bfa}
+  .bar{height:8px;background:#334155;border-radius:4px;overflow:hidden;margin:10px 0}
+  .fill{height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#8b5cf6);transition:width .2s}
+  .spin{width:18px;height:18px;border:2px solid #334155;border-top-color:#3b82f6;border-radius:50%;animation:s .8s linear infinite;display:inline-block}
+  @keyframes s{to{transform:rotate(360deg)}}
+  a{color:#3b82f6}
+  .dist-row{display:flex;gap:10px;flex-wrap:wrap}
+  .dist-row input{flex:1;min-width:180px;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px 12px;color:#f1f5f9;outline:none}
+  .dist-row input:focus{border-color:#3b82f6}
+  #dist-map{height:360px;border-radius:12px;margin-top:12px;display:none;border:1px solid #334155}
+  .port-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.9rem}
+  .port-table th,.port-table td{padding:8px 10px;text-align:left;border-bottom:1px solid #334155}
+  .port-table th{color:#94a3b8;font-weight:600}
+  .port-status{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.8rem}
+  .port-status.open{background:rgba(16,185,129,.2);color:#10b981}
+  .port-status.closed{background:rgba(100,116,139,.2);color:#94a3b8}
+  .dns-group{margin-top:12px}
+  .dns-group h4{color:#8b5cf6;font-size:.95rem;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid #334155}
+  .dns-item{padding:6px 10px;background:#0f172a;border-radius:6px;margin-bottom:4px;font-family:monospace;font-size:.85rem;word-break:break-all}
+  .ssl-field{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #334155;font-size:.9rem}
+  .ssl-field b{color:#8b5cf6}
+  .tech-item{background:#0f172a;padding:8px 12px;border-radius:8px;margin-bottom:6px}
+  .tech-item b{color:#10b981}
+  .tech-item span{color:#94a3b8;font-size:.8rem}
+  .cms-item{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);padding:10px 14px;border-radius:8px;margin-bottom:6px}
+  .cms-item b{color:#10b981}
+  .sec-header{display:flex;justify-content:space-between;padding:6px 0;font-size:.9rem}
+  .sec-header b{color:#8b5cf6}
+  .sec-ok{color:#10b981}
+  .sec-no{color:#ef4444}
+  .ai-header-btn{padding:10px 20px;background:linear-gradient(135deg,#f59e0b,#ef4444);border:none;border-radius:10px;color:#fff;font-weight:700;cursor:pointer;font-size:.95rem;transition:transform .2s;white-space:nowrap}
+  .ai-header-btn:hover{transform:scale(1.05)}
+  .ai-header-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:1000;padding:20px;overflow-y:auto}
+  .modal-overlay.show{display:flex;align-items:flex-start;justify-content:center}
+  .modal-content{background:#1e293b;border:1px solid #334155;border-radius:14px;max-width:900px;width:100%;margin:40px auto;padding:24px;position:relative;max-height:calc(100vh - 80px);overflow-y:auto}
+  .modal-close{position:absolute;top:16px;right:16px;background:#334155;border:none;color:#e2e8f0;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:1.2rem;display:flex;align-items:center;justify-content:center}
+  .modal-close:hover{background:#475569}
+  #ai-modal-result{margin-top:16px;padding:16px;background:#0f172a;border-radius:10px;line-height:1.6;font-size:.95rem;display:none}
+  #ai-modal-result h4{color:#f59e0b;margin-top:14px}
+  #ai-modal-result h3{color:#8b5cf6;margin-top:18px}
+  #ai-modal-result ul{margin:8px 0;padding-left:24px}
+  #ai-modal-result li{margin:4px 0}
+  #ai-modal-result code{background:#1e293b;padding:2px 6px;border-radius:4px;color:#86efac}
+  .score-circle{width:180px;height:180px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:20px auto;position:relative}
+  .score-circle-inner{width:140px;height:140px;border-radius:50%;background:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .score-value{font-size:3rem;font-weight:800}
+  .score-label{font-size:.9rem;color:#94a3b8}
+  .category-bar{margin:12px 0}
+  .category-bar-header{display:flex;justify-content:space-between;margin-bottom:4px;font-size:.9rem}
+  .category-bar-header b{color:#8b5cf6}
+  .category-bar-track{height:8px;background:#334155;border-radius:4px;overflow:hidden}
+  .category-bar-fill{height:100%;background:linear-gradient(90deg,#10b981,#3b82f6);transition:width .5s}
+  .category-status{font-size:.85rem;margin-top:4px}
+  .status-good{color:#10b981}
+  .status-medium{color:#f59e0b}
+  .status-bad{color:#ef4444}
+  .print-btn{margin-top:16px;padding:10px 20px;background:linear-gradient(135deg,#10b981,#3b82f6);border:none;border-radius:10px;color:#fff;font-weight:600;cursor:pointer}
+  @media print{body{background:#fff;color:#000}.wrap{max-width:100%}.tabs,.search,.dist-row,.btn,.print-btn,.ai-header-btn{display:none}.card{border:1px solid #ccc;break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="header-left">
+      <h1>🌐 NetCheck</h1>
+      <p class="sub">Проверка сети, провайдера, безопасности и DNS</p>
+    </div>
+    <button class="ai-header-btn" id="ai-header-btn" onclick="openAIModal()">🤖 AI-анализ</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('check',this)">🔍 Проверка</button>
+    <button class="tab" onclick="switchTab('network',this)">📊 Моя сеть</button>
+    <button class="tab" onclick="switchTab('tools',this)">🛠️ Инструменты</button>
+    <button class="tab" onclick="switchTab('security',this)">🔒 Безопасность</button>
+    <button class="tab" onclick="switchTab('dns',this)">🌐 DNS и домен</button>
+    <button class="tab" onclick="switchTab('seo',this)">📊 SEO-паспорт</button>
+  </div>
+
+  <!-- ВКЛАДКА 1: ПРОВЕРКА -->
+  <div id="tab-check" class="tab-content active">
+    <div class="search">
+      <input id="q" placeholder="Введите IP или домен (например: hh.ru)" />
+      <button onclick="lookup()">Проверить</button>
+    </div>
+    <div id="result" class="result"></div>
+    <div id="more" class="more"></div>
+  </div>
+
+  <!-- ВКЛАДКА 2: МОЯ СЕТЬ -->
+  <div id="tab-network" class="tab-content">
+    <div class="grid">
+      <div class="card">
+        <h3>📍 GPS-координаты</h3>
+        <div class="val" id="gps">—</div>
+        <div class="det" id="gpsd">Нажмите кнопку</div>
+        <button class="btn" onclick="getGPS()">Определить</button>
+      </div>
+      <div class="card">
+        <h3>📶 Тип сети</h3>
+        <div class="val" id="net">—</div>
+        <div class="det" id="netd"></div>
+      </div>
+      <div class="card">
+        <h3>⚡ Скорость загрузки</h3>
+        <div class="val" id="spd">—</div>
+        <div class="bar"><div class="fill" id="fill"></div></div>
+        <div class="det" id="spdd">Тест ~1 МБ</div>
+        <button class="btn" onclick="speed()">Запустить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 3: ИНСТРУМЕНТЫ -->
+  <div id="tab-tools" class="tab-content">
+    <div class="grid">
+      <div class="card" style="grid-column:1/-1">
+        <h3>📏 Расстояние между сайтами</h3>
+        <div class="dist-row">
+          <input id="dfrom" placeholder="От: IP или домен" />
+          <input id="dto" placeholder="До: IP или домен" />
+          <button class="btn" style="margin-top:0" onclick="getDistance()">Узнать</button>
+        </div>
+        <div class="det" id="dist-info" style="margin-top:10px">Например: airebot.ru → 2ip.io</div>
+        <div id="dist-map"></div>
+      </div>
+
+      <div class="card" style="grid-column:1/-1">
+        <h3>🛡️ Сканирование портов</h3>
+        <div class="dist-row">
+          <input id="scan-ip" placeholder="IP для сканирования (пусто = твой IP)" />
+          <button class="btn" style="margin-top:0" id="scan-btn" onclick="scanPorts()">Проверить</button>
+        </div>
+        <div class="det" id="scan-info" style="margin-top:10px">Проверит 35 портов с проверкой баннеров</div>
+        <div id="scan-result"></div>
+        <div style="margin-top:14px;padding:12px;border-radius:10px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.4);font-size:.85rem;color:#fbbf24;line-height:1.5">
+          ⚠️ <b>Юридическое предупреждение.</b> Сканируйте только <b>свои</b> IP-адреса. Ограничение: 10 сканов/час.
+        </div>
+      </div>
+
+      <div class="card" style="grid-column:1/-1">
+        <h3>🌐 Проверка ответа сервера</h3>
+        <div class="dist-row">
+          <input id="http-url" placeholder="URL (например: magboot.ru)" />
+          <button class="btn" style="margin-top:0" id="http-btn" onclick="checkHttpResponse()">Проверить</button>
+        </div>
+        <div class="det" id="http-info" style="margin-top:10px">HTTP-статус, заголовки, время ответа</div>
+        <div id="http-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 4: БЕЗОПАСНОСТЬ -->
+  <div id="tab-security" class="tab-content">
+    <div class="grid">
+      <div class="card" style="grid-column:1/-1">
+        <h3>🔒 Полный аудит безопасности</h3>
+        <div class="dist-row">
+          <input id="sec-url" placeholder="URL (например: magboot.ru)" />
+          <button class="btn" style="margin-top:0" id="sec-btn" onclick="securityAudit()">Аудит</button>
+        </div>
+        <div class="det" id="sec-info" style="margin-top:10px">SSL + CMS + Технологии + Security-заголовки + Blacklist</div>
+        <div id="sec-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 5: DNS И ДОМЕН -->
+  <div id="tab-dns" class="tab-content">
+    <div class="grid">
+      <div class="card" style="grid-column:1/-1">
+        <h3>🌐 DNS-записи</h3>
+        <div class="dist-row">
+          <input id="dns-domain" placeholder="Домен (например: magboot.ru)" />
+          <button class="btn" style="margin-top:0" id="dns-btn" onclick="dnsLookup()">Найти</button>
+        </div>
+        <div class="det" id="dns-info" style="margin-top:10px">A, AAAA, MX, TXT, NS, CNAME, SOA, CAA</div>
+        <div id="dns-result"></div>
+      </div>
+
+      <div class="card" style="grid-column:1/-1">
+        <h3>📋 Whois (информация о домене/IP)</h3>
+        <div class="dist-row">
+          <input id="whois-target" placeholder="Домен или IP" />
+          <button class="btn" style="margin-top:0" id="whois-btn" onclick="whoisLookup()">Найти</button>
+        </div>
+        <div class="det" id="whois-info" style="margin-top:10px">Владелец, дата регистрации, abuse-контакт</div>
+        <div id="whois-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 6: SEO-ПАСПОРТ -->
+  <div id="tab-seo" class="tab-content">
+    <div class="grid">
+      <div class="card" style="grid-column:1/-1">
+        <h3>📊 SEO-паспорт сайта</h3>
+        <div class="dist-row">
+          <input id="seo-url" placeholder="URL сайта (например: magboot.ru)" />
+          <button class="btn" style="margin-top:0" id="seo-btn" onclick="seoPassport()">Проверить</button>
+        </div>
+        <div class="det" id="seo-info" style="margin-top:10px">Комплексная оценка SEO-готовности сайта (IP-репутация, SSL, заголовки, DNS, возраст)</div>
+        <div id="seo-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО AI -->
+<div class="modal-overlay" id="ai-modal" onclick="closeAIModal(event)">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeAIModal()">✕</button>
+    <h3 style="color:#f59e0b;margin-bottom:12px">🤖 AI-анализ всех тестов</h3>
+    <p style="color:#94a3b8;font-size:.9rem;margin-bottom:16px">
+      Соберёт данные со всех вкладок и даст экспертный разбор через DeepSeek.
+    </p>
+    <button class="btn" id="ai-modal-btn" onclick="runAIAnalysis()" style="background:linear-gradient(135deg,#f59e0b,#ef4444);margin-top:0">
+      🚀 Запустить анализ
+    </button>
+    <div class="det" id="ai-modal-info" style="margin-top:10px">Лимит: 5 анализов в час</div>
+    <div id="ai-modal-result"></div>
+  </div>
+</div>
+
+<script>
+function switchTab(tabName, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + tabName).classList.add('active');
+  if (tabName === 'tools' && leafletMap) setTimeout(() => leafletMap.invalidateSize(), 100);
+}
+
+const API_BASE = '';
+const IP2IO_KEY = 'hk2wg0urczto5ro2';
+let LAST_IP = '', LAST_SOURCE = '', leafletMap = null;
+
+window._lastScanData = null;
+window._lastHttpData = null;
+window._lastNetData = null;
+window._lastGeoData = null;
+window._lastSecData = null;
+window._lastSeoData = null;
+
+function toNum(v){ const n = parseFloat(v); return isNaN(n) ? null : n; }
+const api = (path) => API_BASE + path;
+
+function openAIModal() {
+  document.getElementById('ai-modal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeAIModal(event) {
+  if (!event || event.target === document.getElementById('ai-modal')) {
+    document.getElementById('ai-modal').classList.remove('show');
+    document.body.style.overflow = '';
+  }
+}
+
+async function runAIAnalysis() {
+  const info = document.getElementById('ai-modal-info');
+  const res = document.getElementById('ai-modal-result');
+  const btn = document.getElementById('ai-modal-btn');
+
+  const data = {};
+  if (window._lastScanData) data.port_scan = window._lastScanData;
+  if (window._lastHttpData) data.http_check = window._lastHttpData;
+  if (window._lastSecData) data.security_audit = window._lastSecData;
+  if (window._lastSeoData) data.seo_passport = window._lastSeoData;
+  if (window._lastNetData) data.network = window._lastNetData;
+  if (window._lastGeoData) data.geo = window._lastGeoData;
+
+  if (Object.keys(data).length === 0) { info.textContent = '❌ Нет данных. Запусти хотя бы один тест.'; return; }
+  btn.disabled = true;
+  info.innerHTML = '<span class="spin"></span> AI думает… (10-30 сек)';
+  res.style.display = 'none';
+  res.innerHTML = '';
+  try {
+    const resp = await fetch(api('/api/ai-analyze'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const result = await resp.json();
+    if (result.error) { info.textContent = '❌ ' + result.error; btn.disabled = false; return; }
+    let html = result.analysis
+      .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+      .replace(/^## (.+)$/gm, '<h3>$1</h3>')
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/`(.+?)`/g, '<code>$1</code>')
+      .replace(/^- (.+)$/gm, '<li>$1</li>')
+      .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
+      .replace(/\n/g, '<br>');
+    res.innerHTML = html;
+    res.style.display = 'block';
+    info.innerHTML = '<b>✅ AI-анализ готов</b> (модель: ' + result.model + ')';
+  } catch (e) { info.textContent = '❌ Ошибка: ' + e.message; }
+  btn.disabled = false;
+}
+
+async function resolveToIp(q){
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(q)) return q;
+  const d=await (await fetch('https://dns.google/resolve?name='+encodeURIComponent(q)+'&type=A')).json();
+  if(d.Answer){const a=d.Answer.find(x=>x.type===1); if(a) return a.data}
+  throw new Error('не удалось разрешить '+q);
+}
+
+async function lookup(){
+  const q=document.getElementById('q').value.trim();
+  const box=document.getElementById('result');
+  const more=document.getElementById('more');
+  more.className='more'; more.innerHTML='';
+  if(!q){box.className='result';return}
+  box.className='result show';
+  box.innerHTML='<div class="chip"><span class="spin"></span> Проверяем '+q+'…</div>';
+  let ip=q;
+  try{ ip=await resolveToIp(q); }
+  catch(e){ box.innerHTML='<div class="chip">❌ '+e.message+'</div>'; return; }
+  let rev='—';
+  try{
+    const arpa=ip.split('.').reverse().join('.')+'.in-addr.arpa';
+    const ptr=await (await fetch('https://dns.google/resolve?name='+arpa+'&type=PTR')).json();
+    if(ptr.Answer&&ptr.Answer[0]) rev=ptr.Answer[0].data.replace(/\.$/,'');
+  }catch(e){}
+  let geo;
+  try{ geo=await getGeo(ip); }
+  catch(e){ box.innerHTML='<div class="chip">❌ Ошибка API: '+e.message+'</div>'; return; }
+  LAST_IP=ip; LAST_SOURCE=geo.source;
+  const asn='AS'+(geo.asnId||'')+' '+(geo.asnName||'');
+  const loc=[geo.city,geo.country].filter(Boolean).join(', ')||'—';
+  const geoIP=geo.lat.toFixed(6)+', '+geo.lng.toFixed(6)+' · <a target="_blank" href="https://maps.google.com/?q='+geo.lat+','+geo.lng+'">🗺️ на карте</a>';
+  const hostBadge=geo.hosting?' <span class="badge host">🖥️ хостинг</span>':'';
+  window._lastGeoData = {ip:ip, isp:geo.asnName, asn:asn.trim(), location:loc, hosting:geo.hosting};
+  box.innerHTML=
+    '<div class="chip" data-copy="'+ip+'"><b>IP:</b> <span class="v">'+ip+'</span></div>'+
+    '<div class="chip"><b>Хост (reverse):</b> '+(rev||'—')+'</div>'+
+    '<div class="chip"><b>Провайдер:</b> '+(geo.asnName||'—')+'</div>'+
+    '<div class="chip"><b>ASN:</b> '+asn.trim()+hostBadge+'</div>'+
+    '<div class="chip"><b>Локация:</b> '+loc+'</div>'+
+    '<div class="chip"><b>Гео по IP:</b> '+geoIP+'</div>'+
+    '<div class="chip" style="opacity:.7;font-size:.85rem"><b>Источник:</b> '+geo.source+'</div>';
+  if(geo.source==='2ip.io'){
+    box.innerHTML+='<button class="more-btn" onclick="showDetails()">🔍 Подробнее (домены, нарушения)</button>';
+  }
+}
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')lookup()});
+document.getElementById('result').addEventListener('click',e=>{
+  const c=e.target.closest('[data-copy]');
+  if(!c)return;
+  navigator.clipboard?.writeText(c.dataset.copy);
+  const v=c.querySelector('.v');
+  if(v){const o=v.textContent;v.textContent='✅ скопировано';setTimeout(()=>v.textContent=o,1200);}
+});
+
+async function showDetails(){
+  const more=document.getElementById('more');
+  more.className='more show';
+  more.innerHTML='<h4>🔍 Детали по '+LAST_IP+'</h4><div class="row"><span class="spin"></span> Загружаю…</div>';
+  try{
+    const [dom,abu]=await Promise.all([
+      fetch('https://api.2ip.io/domains/'+LAST_IP+'?token='+IP2IO_KEY).then(r=>r.json()).catch(()=>null),
+      fetch('https://api.2ip.io/abuses/'+LAST_IP+'?token='+IP2IO_KEY).then(r=>r.json()).catch(()=>null)
+    ]);
+    let html='<h4>🔍 Детали по '+LAST_IP+'</h4>';
+    if(dom && dom.domains){
+      const pages = dom.pagination ? dom.pagination.total_pages : '?';
+      const list = dom.domains.slice(0,8).map(d=>'<span class="tag">'+d+'</span>').join('');
+      html+='<div class="row"><b style="color:#86efac">🌐 Сайтов на IP:</b> ~'+pages+' стр. доменов</div><div class="row">'+list+'</div>';
+    } else {
+      html+='<div class="row"><span class="tag">🌐 Домены: нет данных</span></div>';
+    }
+    if(abu && abu.abuses){
+      const arr = Array.isArray(abu.abuses) ? abu.abuses : [abu.abuses];
+      if(arr.length){
+        const tags = arr.slice(0,6).map(a=>'<span class="tag warn">⚠️ '+(a.description||'?')+(a.comment?' ('+a.comment+')':'')+'</span>').join('');
+        html+='<div class="row"><b style="color:#f59e0b">🚨 Нарушения:</b> '+arr.length+'</div><div class="row">'+tags+'</div>';
+      } else {
+        html+='<div class="row"><span class="tag ok">✅ Нарушений не найдено</span></div>';
+      }
+    } else {
+      html+='<div class="row"><span class="tag ok">✅ Нарушений не найдено</span></div>';
+    }
+    more.innerHTML=html;
+  }catch(e){ more.innerHTML='<h4>🔍 Детали</h4><div class="row"><span class="tag warn">❌ '+e.message+'</span></div>'; }
+}
+
+async function getDistance(){
+  const from=document.getElementById('dfrom').value.trim();
+  const to=document.getElementById('dto').value.trim();
+  const info=document.getElementById('dist-info');
+  if(!from||!to){info.textContent='❌ Введите обе точки';return}
+  info.innerHTML='<span class="spin"></span> Считаю…';
+  try{
+    const [ipA,ipB]=await Promise.all([resolveToIp(from),resolveToIp(to)]);
+    const [gA,gB]=await Promise.all([getGeo(ipA),getGeo(ipB)]);
+    const R=6371;
+    const dLat=(gB.lat-gA.lat)*Math.PI/180, dLon=(gB.lng-gA.lng)*Math.PI/180;
+    const h=Math.sin(dLat/2)**2+Math.cos(gA.lat*Math.PI/180)*Math.cos(gB.lat*Math.PI/180)*Math.sin(dLon/2)**2;
+    const straight=R*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+    let route=null;
+    try{
+      const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+gA.lng+','+gA.lat+';'+gB.lng+','+gB.lat+'?overview=full&geometries=geojson');
+      const j=await r.json();
+      if(j.routes&&j.routes[0]) route=j.routes[0];
+    }catch(e){}
+    const km=route?(route.distance/1000):straight;
+    const hrs=route?(route.duration/3600):null;
+    info.innerHTML='<b>'+ipA+' ('+(gA.city||'—')+') → '+ipB+' ('+(gB.city||'—')+')</b><br>'+
+      '🛣️ По дороге: <b>'+km.toFixed(0)+' km</b>'+(hrs?' · ~'+hrs.toFixed(1)+' ч на авто':' (прямая)')+
+      '<br>✈️ По прямой: <b>'+straight.toFixed(0)+' km</b>';
+    const mapEl=document.getElementById('dist-map');
+    mapEl.style.display='block';
+    if(leafletMap){leafletMap.remove();leafletMap=null}
+    leafletMap=L.map('dist-map').setView([gA.lat,gA.lng],5);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(leafletMap);
+    L.marker([gA.lat,gA.lng]).addTo(leafletMap).bindPopup('🟢 От: '+ipA+'<br>'+(gA.city||''));
+    L.marker([gB.lat,gB.lng]).addTo(leafletMap).bindPopup('🔴 До: '+ipB+'<br>'+(gB.city||''));
+    if(route){
+      L.geoJSON(route.geometry,{style:{color:'#3b82f6',weight:4,opacity:.9}}).addTo(leafletMap);
+    } else {
+      L.polyline([[gA.lat,gA.lng],[gB.lat,gB.lng]],{color:'#f59e0b',weight:3,dashArray:'8 8'}).addTo(leafletMap);
+    }
+    leafletMap.fitBounds([[gA.lat,gA.lng],[gB.lat,gB.lng]],{padding:[40,40]});
+    setTimeout(()=>leafletMap.invalidateSize(),200);
+  }catch(e){info.textContent='❌ '+e.message}
+}
+document.getElementById('dto').addEventListener('keydown',e=>{if(e.key==='Enter')getDistance()});
+
+async function scanPorts(){
+  const ipInput=document.getElementById('scan-ip').value.trim();
+  const info=document.getElementById('scan-info');
+  const res=document.getElementById('scan-result');
+  const btn=document.getElementById('scan-btn');
+  btn.disabled=true;
+  info.innerHTML='<span class="spin"></span> Сканирую… (~40 сек)';
+  res.innerHTML='';
+  try{
+    const url = ipInput ? api('/api/scan-ports?target_ip='+encodeURIComponent(ipInput)) : api('/api/scan-ports');
+    const data = await (await fetch(url)).json();
+    if(data.error){ info.textContent='❌ '+data.error; btn.disabled=false; return; }
+    window._lastScanData = data;
+    const openCount = data.ports.filter(p=>p.status==='open').length;
+    const filteredCount = data.ports.filter(p=>p.status==='filtered').length;
+    info.innerHTML='<b>Результат для '+data.ip+'</b><br>🟢 Реально открыто: <b style="color:#10b981">'+openCount+'</b> из '+data.total+'<br>🟡 Отфильтровано (proxy): <b style="color:#f59e0b">'+filteredCount+'</b>';
+    let html='<table class="port-table"><thead><tr><th>Порт</th><th>Сервис</th><th>Статус</th></tr></thead><tbody>';
+    for(const p of data.ports){
+      const statusText = p.status==='open'?'🟢 ОТКРЫТ':(p.status==='filtered'?'🟡 proxy/фильтр':(p.status==='closed'?'🔴 закрыт':'⚠️ ошибка'));
+      const statusClass = p.status==='open'?'open':'closed';
+      const bannerHtml = p.banner ? '<br><span style="color:#64748b;font-size:.75rem">Баннер: '+p.banner.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</span>' : '';
+      html+='<tr><td><b>'+p.port+'</b></td><td>'+p.name+bannerHtml+'</td><td><span class="port-status '+statusClass+'">'+statusText+'</span></td></tr>';
+    }
+    html+='</tbody></table>';
+    res.innerHTML=html;
+  }catch(e){ info.textContent='❌ Ошибка: '+e.message; }
+  btn.disabled=false;
+}
+
+async function checkHttpResponse(){
+  const urlInput=document.getElementById('http-url').value.trim();
+  const info=document.getElementById('http-info');
+  const res=document.getElementById('http-result');
+  const btn=document.getElementById('http-btn');
+  if(!urlInput){info.textContent='❌ Введите URL';return}
+  btn.disabled=true;
+  info.innerHTML='<span class="spin"></span> Запрашиваю…';
+  res.innerHTML='';
+  try{
+    const data=await (await fetch(api('/api/check-response?url='+encodeURIComponent(urlInput)))).json();
+    if(data.error){info.textContent='❌ '+data.error;btn.disabled=false;return}
+    window._lastHttpData=data;
+    const statusColor=data.status_code>=200&&data.status_code<300?'#10b981':data.status_code>=300&&data.status_code<400?'#f59e0b':'#ef4444';
+    let html='<div style="margin-top:16px">';
+    html+='<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">';
+    html+='<div style="font-size:2rem;font-weight:800;color:'+statusColor+'">'+data.status_code+'</div>';
+    html+='<div><b style="color:#e2e8f0">'+data.status_text+'</b><br>';
+    html+='<span style="color:#94a3b8;font-size:.85rem">Время ответа: '+data.response_time+'</span></div></div>';
+    if(data.redirects&&data.redirects.length){
+      html+='<div style="margin-bottom:16px;padding:12px;background:rgba(245,158,11,.1);border-radius:8px">';
+      html+='<b style="color:#f59e0b">🔄 Цепочка редиректов:</b><br>';
+      for(const r of data.redirects){
+        html+='<div style="margin-top:8px;font-size:.9rem"><span style="color:#f59e0b">'+r.status+'</span> → ';
+        html+='<a href="'+r.url+'" target="_blank" style="color:#3b82f6">'+r.url+'</a>';
+        if(r.location) html+=' <span style="color:#64748b">(Location: '+r.location+')</span>';
+        html+='</div>';
+      }
+      html+='</div>';
+    }
+    html+='<table class="port-table"><thead><tr><th style="width:30%">Заголовок</th><th>Значение</th></tr></thead><tbody>';
+    for(const h of data.headers){
+      html+='<tr><td><b style="color:#8b5cf6">'+h.name+'</b></td><td style="word-break:break-all">'+h.value+'</td></tr>';
+    }
+    html+='</tbody></table></div>';
+    res.innerHTML=html;
+    info.innerHTML='<b>Результат для '+data.url+'</b>';
+  }catch(e){info.textContent='❌ Ошибка: '+e.message}
+  btn.disabled=false;
+}
+document.getElementById('http-url').addEventListener('keydown',e=>{if(e.key==='Enter')checkHttpResponse()});
+
+async function securityAudit(){
+  const urlInput=document.getElementById('sec-url').value.trim();
+  const info=document.getElementById('sec-info');
+  const res=document.getElementById('sec-result');
+  const btn=document.getElementById('sec-btn');
+  if(!urlInput){info.textContent='❌ Введите URL';return}
+  btn.disabled=true;
+  info.innerHTML='<span class="spin"></span> Провожу аудит… (SSL + CMS + Blacklist)';
+  res.innerHTML='';
+  try{
+    const data=await (await fetch(api('/api/security-audit?url='+encodeURIComponent(urlInput)))).json();
+    if(data.error){info.textContent='❌ '+data.error;btn.disabled=false;return}
+    window._lastSecData=data;
+    let html='<div style="margin-top:16px">';
+    html+='<h4 style="color:#8b5cf6;margin-bottom:10px">🔐 SSL-сертификат</h4>';
+    if(data.ssl&&data.ssl.ok){
+      html+='<div class="ssl-field"><b>Статус:</b> <span class="sec-ok">✅ Действителен</span></div>';
+      html+='<div class="ssl-field"><b>Субъект:</b> <span>'+data.ssl.subject+'</span></div>';
+      html+='<div class="ssl-field"><b>Издатель:</b> <span>'+data.ssl.issuer+'</span></div>';
+      html+='<div class="ssl-field"><b>Действует с:</b> <span>'+data.ssl.not_before+'</span></div>';
+      html+='<div class="ssl-field"><b>Действует до:</b> <span>'+data.ssl.not_after+'</span></div>';
+      html+='<div class="ssl-field"><b>SAN доменов:</b> <span>'+data.ssl.sans_count+'</span></div>';
+    } else {
+      html+='<div class="ssl-field"><b>Статус:</b> <span class="sec-no">❌ '+(data.ssl?data.ssl.error:'нет данных')+'</span></div>';
+    }
+    if(data.cms&&data.cms.length){
+      html+='<h4 style="color:#8b5cf6;margin:16px 0 10px">📦 Определённая CMS</h4>';
+      for(const c of data.cms){
+        html+='<div class="cms-item"><b>'+c.cms+'</b> <span style="color:#94a3b8">(совпадений: '+c.matches+', уверенность: '+c.confidence+')</span></div>';
+      }
+    } else {
+      html+='<h4 style="color:#8b5cf6;margin:16px 0 10px">📦 CMS</h4><div class="det">Не определена</div>';
+    }
+    if(data.tech_stack&&data.tech_stack.length){
+      html+='<h4 style="color:#8b5cf6;margin:16px 0 10px">⚙️ Технологии</h4>';
+      for(const t of data.tech_stack){
+        html+='<div class="tech-item"><b>'+t.name+'</b> <span>('+t.category+' — '+t.source+')</span></div>';
+      }
+    }
+    if(data.security_headers){
+      html+='<h4 style="color:#8b5cf6;margin:16px 0 10px">🛡️ Security-заголовки</h4>';
+      const sh=data.security_headers;
+      const secMap={hsts:'HSTS',csp:'CSP',xfo:'X-Frame-Options',xcto:'X-Content-Type-Options',referrer_policy:'Referrer-Policy',permissions_policy:'Permissions-Policy',x_xss:'X-XSS-Protection'};
+      for(const [k,label] of Object.entries(secMap)){
+        html+='<div class="sec-header"><b>'+label+'</b> <span class="'+(sh[k]?'sec-ok':'sec-no')+'">'+(sh[k]?'✅ есть':'❌ отсутствует')+'</span></div>';
+      }
+    }
+    if(data.blacklist&&data.blacklist.length){
+      html+='<h4 style="color:#8b5cf6;margin:16px 0 10px">🚫 Blacklist (IP: '+data.blacklist_ip+')</h4>';
+      for(const b of data.blacklist){
+        html+='<div class="sec-header"><b>'+b.name+'</b> <span class="'+(b.listed?'sec-no':'sec-ok')+'">'+(b.listed?'⚠️ В СПИСКЕ':'✅ чисто')+'</span></div>';
+      }
+    }
+    html+='</div>';
+    res.innerHTML=html;
+    info.innerHTML='<b>✅ Аудит завершён: '+data.host+'</b>';
+  }catch(e){info.textContent='❌ Ошибка: '+e.message}
+  btn.disabled=false;
+}
+document.getElementById('sec-url').addEventListener('keydown',e=>{if(e.key==='Enter')securityAudit()});
+
+async function dnsLookup(){
+  const domain=document.getElementById('dns-domain').value.trim();
+  const info=document.getElementById('dns-info');
+  const res=document.getElementById('dns-result');
+  const btn=document.getElementById('dns-btn');
+  if(!domain){info.textContent='❌ Введите домен';return}
+  btn.disabled=true;
+  info.innerHTML='<span class="spin"></span> Запрашиваю DNS…';
+  res.innerHTML='';
+  try{
+    const data=await (await fetch(api('/api/dns-records?domain='+encodeURIComponent(domain)))).json();
+    if(data.error){info.textContent='❌ '+data.error;btn.disabled=false;return}
+    let html='';
+    const typeLabels={A:'🌐 A (IPv4)',AAAA:'🌐 AAAA (IPv6)',MX:'📧 MX (почта)',TXT:'📝 TXT',NS:'🔗 NS (серверы имён)',CNAME:'🔀 CNAME (алиас)',SOA:'📋 SOA (начало зоны)',CAA:'🛡️ CAA (сертификаты)'};
+    for(const [type,records] of Object.entries(data.records)){
+      if(!records) continue;
+      html+='<div class="dns-group"><h4>'+(typeLabels[type]||type)+'</h4>';
+      if(records.error){
+        html+='<div class="dns-item" style="color:#94a3b8">'+records.error+'</div>';
+      } else if(records.length===0){
+        html+='<div class="dns-item" style="color:#94a3b8">Записей нет</div>';
+      } else {
+        for(const r of records){
+          html+='<div class="dns-item">'+r.data+'</div>';
+        }
+      }
+      html+='</div>';
+    }
+    res.innerHTML=html;
+    info.innerHTML='<b>✅ DNS-записи для '+data.domain+'</b>';
+  }catch(e){info.textContent='❌ Ошибка: '+e.message}
+  btn.disabled=false;
+}
+document.getElementById('dns-domain').addEventListener('keydown',e=>{if(e.key==='Enter')dnsLookup()});
+
+async function whoisLookup(){
+  const target=document.getElementById('whois-target').value.trim();
+  const info=document.getElementById('whois-info');
+  const res=document.getElementById('whois-result');
+  const btn=document.getElementById('whois-btn');
+  if(!target){info.textContent='❌ Введите домен или IP';return}
+  btn.disabled=true;
+  info.innerHTML='<span class="spin"></span> Запрашиваю Whois…';
+  res.innerHTML='';
+  try{
+    const data=await (await fetch(api('/api/whois?target='+encodeURIComponent(target)))).json();
+    if(data.error){info.textContent='❌ '+data.error;btn.disabled=false;return}
+    let html='<div style="margin-top:12px">';
+    if(data.source==='RDAP'){
+      html+='<div class="ssl-field"><b>Домен:</b> <span>'+data.domain+'</span></div>';
+      html+='<div class="ssl-field"><b>Статус:</b> <span>'+(data.status.length?data.status.join(', '):'—')+'</span></div>';
+      html+='<div class="ssl-field"><b>Регистратор:</b> <span>'+(data.registrar||'—')+'</span></div>';
+      if(data.events&&data.events.length){
+        html+='<h4 style="color:#8b5cf6;margin-top:14px">📅 События</h4>';
+        for(const e of data.events){
+          const label=e.action==='registration'?'Регистрация':e.action==='expiration'?'Истекает':e.action==='last changed'?'Последнее изменение':e.action;
+          html+='<div class="ssl-field"><b>'+label+':</b> <span>'+e.date+'</span></div>';
+        }
+      }
+      if(data.nameservers&&data.nameservers.length){
+        html+='<h4 style="color:#8b5cf6;margin-top:14px">🔗 NS-серверы</h4>';
+        for(const ns of data.nameservers){ html+='<div class="dns-item">'+ns+'</div>'; }
+      }
+    } else {
+      html+='<pre style="background:#0f172a;padding:14px;border-radius:8px;overflow-x:auto;font-size:.85rem;color:#cbd5e1;white-space:pre-wrap;word-break:break-word">'+JSON.stringify(data,null,2)+'</pre>';
+    }
+    html+='</div>';
+    res.innerHTML=html;
+    info.innerHTML='<b>✅ Whois для '+target+'</b>';
+  }catch(e){info.textContent='❌ Ошибка: '+e.message}
+  btn.disabled=false;
+}
+document.getElementById('whois-target').addEventListener('keydown',e=>{if(e.key==='Enter')whoisLookup()});
+
+async function seoPassport(){
+  const urlInput=document.getElementById('seo-url').value.trim();
+  const info=document.getElementById('seo-info');
+  const res=document.getElementById('seo-result');
+  const btn=document.getElementById('seo-btn');
+  if(!urlInput){info.textContent='❌ Введите URL';return}
+  btn.disabled=true;
+  info.innerHTML='<span class="spin"></span> Анализирую сайт… (10-20 сек)';
+  res.innerHTML='';
+  try{
+    const resp=await fetch(api('/api/seo-passport?url='+encodeURIComponent(urlInput)));
+    const text=await resp.text();
+    let data;
+    try{ data=JSON.parse(text); }
+    catch(e){
+      info.textContent='❌ Сервер вернул не-JSON (HTTP '+resp.status+'): '+text.slice(0,300);
+      btn.disabled=false; return;
+    }
+    if(!data){
+      info.textContent='❌ Сервер вернул пустой ответ. Смотри логи терминала — там traceback.';
+      btn.disabled=false; return;
+    }
+    if(data.error){info.textContent='❌ '+data.error;btn.disabled=false;return}
+
+    const score=data.score;
+    const scoreColor=score>=70?'#10b981':score>=40?'#f59e0b':'#ef4444';
+    const scoreDeg=(score/100)*360;
+
+    let html='<div style="text-align:center;margin:20px 0">';
+    html+='<div class="score-circle" style="background:conic-gradient('+scoreColor+' 0deg,'+scoreColor+' '+scoreDeg+'deg,#334155 '+scoreDeg+'deg,#334155 360deg)">';
+    html+='<div class="score-circle-inner">';
+    html+='<div class="score-value" style="color:'+scoreColor+'">'+score+'</div>';
+    html+='<div class="score-label">из 100</div>';
+    html+='</div></div>';
+    html+='<h3 style="color:#8b5cf6;margin-bottom:16px">📋 Разбивка по категориям</h3>';
+
+    const categoryNames={
+      ip_reputation:'🌐 IP-репутация',
+      neighbors:'🏘️ Соседи по IP',
+      ssl:'🔐 SSL-сертификат',
+      security_headers:'🛡️ Security-заголовки',
+      dns_records:'📋 DNS-записи (A/AAAA/MX/NS/TXT)',
+      dns:'📋 DNS-записи (A/AAAA/MX/NS/TXT)',
+      domain_age:'📅 Возраст домена',
+      redirects:'🔄 Редиректы'
+    };
+
+    for(const [key,cat] of Object.entries(data.categories)){
+      const pct=Math.round((cat.score/cat.max)*100);
+      const statusClass=cat.status==='good'?'status-good':(cat.status==='medium'?'status-medium':(cat.status==='bad'?'status-bad':''));
+      html+='<div class="category-bar">';
+      html+='<div class="category-bar-header"><b>'+(categoryNames[key]||key)+'</b><span>'+cat.score+'/'+cat.max+'</span></div>';
+      html+='<div class="category-bar-track"><div class="category-bar-fill" style="width:'+pct+'%"></div></div>';
+      html+='<div class="category-status '+statusClass+'">'+cat.message+'</div>';
+      html+='</div>';
+    }
+
+    html+='<button class="print-btn" onclick="window.print()">🖨️ Скачать PDF</button>';
+    html+='</div>';
+
+    res.innerHTML=html;
+    info.innerHTML='<b>✅ SEO-паспорт готов: '+data.domain+'</b>';
+    window._lastSeoData=data;
+  }catch(e){info.textContent='❌ Ошибка: '+e.message}
+  btn.disabled=false;
+}
+document.getElementById('seo-url').addEventListener('keydown',e=>{if(e.key==='Enter')seoPassport()});
+
+async function getGeo(ip){
+  const sources=[];
+  if(IP2IO_KEY) sources.push(['2ip.io', ip?('https://api.2ip.io/'+ip+'?token='+IP2IO_KEY):('https://api.2ip.io/?token='+IP2IO_KEY), parse2ip]);
+  sources.push(['ip.sb', ip?('https://api.ip.sb/geoip/'+ip):'https://api.ip.sb/jsonip', parseIpSb]);
+  sources.push(['ipwho.is', ip?('https://api.ipwho.is/geo/'+ip):'https://api.ipwho.is/', parseIpwho]);
+  let lastErr='нет источника';
+  for(const [name,url,parser] of sources){
+    try{
+      const r=await fetch(url);
+      if(!r.ok){lastErr=name+' HTTP '+r.status;continue}
+      const j=await r.json();
+      if(j.error===true||j.success===false){lastErr=name+': '+(j.reason||'error');continue}
+      const g=parser(j,ip);
+      if(g.lat==null||g.lng==null){lastErr=name+': нет координат';continue}
+      g.source=name; return g;
+    }catch(e){lastErr=name+': '+e.message}
+  }
+  throw new Error(lastErr);
+}
+function parse2ip(j){ return {ip:j.ip, lat:toNum(j.lat), lng:toNum(j.lon), city:j.city||'', country:j.country||j.code||'', asnId:j.asn?j.asn.id:'', asnName:j.asn?j.asn.name:'—', hosting:j.asn?!!j.asn.hosting:false}; }
+function parseIpSb(j){ return {ip:j.ip||j.query, lat:toNum(j.latitude), lng:toNum(j.longitude), city:j.city||'', country:j.country_name||j.country||'', asnId:j.asn||'', asnName:j.isp||j.organization||'—', hosting:false}; }
+function parseIpwho(j){ return {ip:j.ip, lat:toNum(j.latitude), lng:toNum(j.longitude), city:j.city||'', country:j.country_name||j.country||'', asnId:j.asn?j.asn.id:'', asnName:j.isp||'—', hosting:false}; }
+
+function getGPS(){
+  const v=document.getElementById('gps'),d=document.getElementById('gpsd');
+  if(!navigator.geolocation){gpsByIP(v,d,'GPS недоступен');return}
+  v.innerHTML='<span class="spin"></span>';
+  navigator.geolocation.getCurrentPosition(
+    p=>{
+      const la=p.coords.latitude,lo=p.coords.longitude;
+      v.textContent=la.toFixed(6)+', '+lo.toFixed(6);
+      d.innerHTML='Точность ~'+Math.round(p.coords.accuracy)+' м · <a target="_blank" href="https://maps.google.com/?q='+la+','+lo+'">🗺️ на карте</a>';
+    },
+    ()=>{ gpsByIP(v,d,'GPS заблокирован (нужен HTTPS)') },
+    {enableHighAccuracy:true,timeout:10000}
+  );
+}
+async function gpsByIP(v,d,reason){
+  v.innerHTML='<span class="spin"></span>';
+  d.textContent=reason+' — по IP…';
+  try{
+    const g=await getGeo('');
+    v.textContent=g.lat.toFixed(6)+', '+g.lng.toFixed(6);
+    d.innerHTML='<span class="badge unk">по IP</span><br>'+reason+' · <a target="_blank" href="https://maps.google.com/?q='+g.lat+','+g.lng+'">🗺️</a>';
+  }catch(e){v.textContent='❌';d.textContent=reason+': '+e.message}
+}
+
+function detectNet(){
+  const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  const v=document.getElementById('net'),d=document.getElementById('netd');
+  const quality=c?(c.effectiveType||'unknown'):'unknown';
+  let physType=c?c.type:null;
+  const isMobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints||0)>1;
+  if(!physType) physType=isMobile?'cellular':'wifi';
+  let cls='unk',label='Неизвестно',big='—';
+  if(physType==='wifi'){cls='wifi';label='📡 WiFi';big='WiFi'}
+  else if(physType==='ethernet'){cls='wifi';label='🔌 Ethernet';big='Ethernet'}
+  else if(physType==='cellular'){cls='mob';label='📱 Мобильная ('+quality.toUpperCase()+')';big='Мобильная'}
+  else if(physType==='bluetooth'){cls='mob';label='🔵 Bluetooth';big='Bluetooth'}
+  v.textContent=big;
+  const approx=c.type?'':' · <span style="opacity:.7">(≈ по устройству)</span>';
+  d.innerHTML='<span class="badge '+cls+'">'+label+'</span>'+approx+
+    '<br>Качество: '+quality.toUpperCase()+
+    (c?'<br>Скорость: '+(c.downlink||'—')+' Mbps · Пинг: '+(c.rtt||'—')+' ms':'');
+  window._lastNetData={type:big,quality:quality,speed:(c?(c.downlink||'—')+' Mbps':'?'),ping:(c?(c.rtt||'—')+' ms':'?')};
+}
+
+async function speed(){
+  const v=document.getElementById('spd'),f=document.getElementById('fill'),d=document.getElementById('spdd');
+  v.textContent='0 Mbps';f.style.width='0%';d.textContent='Загрузка…';
+  const url='https://upload.wikimedia.org/wikipedia/commons/3/3a/Cat03.jpg?t='+Date.now();
+  const size=1048576;
+  try{
+    const t0=performance.now();
+    const res=await fetch(url);
+    const rd=res.body.getReader();let got=0;
+    while(true){const{done,value}=await rd.read();if(done)break;got+=value.length;f.style.width=Math.min(got/size*100,100)+'%'}
+    const sec=(performance.now()-t0)/1000;
+    const mbps=(got*8)/(sec*1e6);
+    v.textContent=mbps.toFixed(2)+' Mbps';
+    d.textContent=(got/1024|0)+' KB за '+sec.toFixed(2)+' сек';
+  }catch(e){v.textContent='❌';d.textContent=e.message}
+}
+
+detectNet();
+getGeo('').then(g=>{document.getElementById('dfrom').value=g.ip}).catch(()=>{});
+</script>
+</body>
+</html>
